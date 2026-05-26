@@ -17,7 +17,7 @@ fn main() -> anyhow::Result<()> {
     let _ = colored::control::set_virtual_terminal(true);
 
     let args = Args::parse();
-    let config = ScanConfig::new(args.mode, args.json);
+    let config = ScanConfig::new(args.stealth, args.fast, args.json);
 
     if !config.json {
         println!();

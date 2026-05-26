@@ -1,22 +1,16 @@
 use clap::Parser;
 
-#[derive(Debug, Clone, Copy, PartialEq, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ScanMode {
     Stealth,
     Normal,
     Fast,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, clap::ValueEnum)]
-pub enum OutputFormat {
-    Terminal,
-    Json,
-}
-
 #[derive(Parser, Debug)]
 #[command(
     name = "noizz",
-    about = "Lightweight intent-driven recon assistant",
+    about = "Noizz — human recon engine with --json and --stealth/--fast",
     version = "0.2.0",
 )]
 pub struct Args {
@@ -30,9 +24,17 @@ pub struct Args {
     #[arg(long, global = true)]
     pub json: bool,
 
-    /// Scan speed profile: stealth (slow/quiet), normal, or fast (aggressive/risky)
-    #[arg(long, value_enum, default_value_t = ScanMode::Normal, global = true)]
-    pub mode: ScanMode,
+    /// Slow scan with decoys and delays to evade IDS detection
+    #[arg(long, global = true)]
+    pub stealth: bool,
+
+    /// Aggressive scan with T5 timing, skips heavy scripts (max speed)
+    #[arg(long, global = true)]
+    pub fast: bool,
+
+    /// Balanced scan (default when neither --stealth nor --fast is set)
+    #[arg(long, global = true)]
+    pub normal: bool,
 }
 
 #[derive(clap::Subcommand, Debug)]

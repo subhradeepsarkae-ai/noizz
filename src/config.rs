@@ -7,7 +7,14 @@ pub struct ScanConfig {
 }
 
 impl ScanConfig {
-    pub fn new(mode: ScanMode, json: bool) -> Self {
+    pub fn new(stealth: bool, fast: bool, json: bool) -> Self {
+        let mode = if stealth {
+            ScanMode::Stealth
+        } else if fast {
+            ScanMode::Fast
+        } else {
+            ScanMode::Normal
+        };
         Self { mode, json }
     }
 
