@@ -4,11 +4,11 @@
 
 ## State
 
-**Status:** `completed` — quick + fetch flows operational
+**Status:** `completed` — 5 flows operational (quick, fetch, web, web-deep, deep)
 
-**Last Step:** Implemented full fetch flow with service version detection + static risk rules
+**Last Step:** GitHub Release v0.1.0 — enhanced web flow binary published
 
-**Next Step:** Polish / add `nuclei` scanner integration or `--output json` flag
+**Next Step:** Install whatweb / gobuster / nikto / nuclei to unlock full web-deep flow
 
 ---
 
@@ -30,6 +30,7 @@
 | 12 | 2026-05-26 | **Web flow** — 11 NSE scripts (http-methods, http-devframework, http-generator, http-security-headers, http-config-backup, http-errors, http-favicon, http-php-version) | ✅ |
 | 13 | 2026-05-26 | Built-in tech detection (30+ header patterns, 0 deps) | ✅ |
 | 14 | 2026-05-26 | Dangerous HTTP methods, backup files, error page leak detection | ✅ |
+| 15 | 2026-05-26 | **GitHub Release v0.1.0** — enhanced web binary published (1 MB) | ✅ |
 
 ---
 
@@ -38,30 +39,36 @@
 ```
 src/
 ├─ cli/
-│  ├─ args.rs       ← clap CLI parser
-│  ├─ commands.rs   ← Mode enum (stub)
+│  ├─ args.rs       ← clap CLI parser — 5 commands: Quick, Fetch, Web, WebDeep, Deep
 │  └─ mod.rs
 ├─ flows/
-│  ├─ quick.rs      ← REAL: nmap -F → parse → report (w/ live status)
-│  ├─ fetch.rs      ← REAL: port scan → -sV -sC → parse → risk → report
+│  ├─ quick.rs      ← nmap -F → parse → report (3s)
+│  ├─ fetch.rs      ← -sV -sC → service parse → adaptive NSE → risk → report
+│  ├─ web.rs        ← 11 NSE scripts + whatweb + http-enum → tech detection → report
+│  ├─ web_deep.rs   ← nmap + whatweb + gobuster + nikto + nuclei (6 phases)
+│  ├─ deep.rs       ← -p- + -A + --script vuln,exploit → OS + traceroute + vulns
 │  └─ mod.rs
 ├─ scanners/
-│  ├─ nmap.rs       ← check() + fast_scan() (unused stubs for later)
-│  ├─ rustscan.rs   ← check() + scan() (unused stubs for later)
+│  ├─ nmap.rs       ← build_web_scripts() + build_adaptive_scripts()
 │  └─ mod.rs
 ├─ parsers/
 │  ├─ ports.rs      ← parse_ports() — "22/tcp open ssh"
 │  ├─ services.rs   ← parse_services() — version extraction + cleanup
+│  ├─ web.rs        ← WebInfo, parse_headers, parse_ssl, parse_advanced_nse, tech detection
+│  ├─ os.rs         ← parse_deep_ports, parse_os_detection, parse_traceroute
+│  ├─ vulns.rs      ← parse_vuln_scripts, parse_nikto_output, parse_nuclei_output
 │  └─ mod.rs
 ├─ reports/
-│  ├─ terminal.rs   ← print_report() + print_fetch_report()
+│  ├─ terminal.rs   ← print_quick/fetch/web/web_deep/deep_report()
 │  └─ mod.rs
 ├─ rules/
-│  ├─ risks.rs      ← evaluate_services() + suggest_next_steps()
+│  ├─ risks.rs      ← evaluate_services(), compute_risk_level(), suggest_next_steps()
 │  └─ mod.rs
 ├─ utils/
-│  ├─ detect.rs     ← check_tool(), print_tool_status()
-│  ├─ process.rs    ← run_command() with timeout + which resolution
+│  ├─ detect.rs     ← check_tool(name) → bool
+│  ├─ process.rs    ← run_command(cmd, args, timeout)
+│  ├─ progress.rs   ← phase() printer + ScanTimer
+│  ├─ target.rs     ← normalize() → {hostname, port}
 │  └─ mod.rs
 └─ main.rs          ← CLI → flow routing
 ```
@@ -118,8 +125,9 @@ cargo run -- scanme.nmap.org fetch
 
 ## Binary
 
-- Release: **2.7 MB** (`target/release/noizz.exe`)
+- Release: **1 MB** (`target/release/noizz.exe`)
 - Alias: `nz.bat` in same folder (`@echo off\nnoizz %*`)
+- Download: https://github.com/subhradeepsarkae-ai/noizz/releases/tag/v0.1.0
 
 ---
 
@@ -133,10 +141,14 @@ $env:Path = [Environment]::GetEnvironmentVariable("PATH", "User")
 cd D:\noizz
 cargo run -- <target> quick
 cargo run -- <target> fetch
+cargo run -- <target> web
+cargo run -- <target> web-deep
+cargo run -- <target> deep
 ```
 
 Ask me to:
-- Add `nuclei` scanner integration
+- Install whatweb, gobuster, nikto, nuclei to unlock full `web-deep`
 - Add `--output json` / `--output markdown`
 - Add more risk rules
-- Build install script (add to PATH permanently)
+- Add nuclei scanner integration for `fetch` flow
+- Build system-wide install script (add to PATH permanently)
