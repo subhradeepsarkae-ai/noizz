@@ -1,6 +1,7 @@
+use serde::Serialize;
 use crate::rules::risks::RiskSeverity;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Serialize)]
 pub struct VulnFinding {
     pub port: u16,
     pub id: String,

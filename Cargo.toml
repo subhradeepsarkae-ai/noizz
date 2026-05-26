@@ -1,6 +1,6 @@
 [package]
 name = "noizz"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 [dependencies]
@@ -10,3 +10,6 @@ colored = "2"
 anyhow = "1"
 which = "6"
 regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }

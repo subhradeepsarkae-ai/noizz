@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-$NOIZZ_VERSION = "0.1.0"
+$NOIZZ_VERSION = "0.2.0"
 $NOIZZ_REPO = "subhradeepsarkae-ai/noizz"
 $INSTALL_DIR = "$HOME\.noizz\bin"
 
@@ -38,7 +38,7 @@ New-Item -ItemType Directory -Force -Path $INSTALL_DIR | Out-Null
 Write-Color "  Installing Noizz v$NOIZZ_VERSION for Windows..." "Yellow"
 
 # Step 1: try to grab a pre-built release (future)
-$downloadUrl = "https://github.com/$NOIZZ_REPO/releases/download/v${NOIZZ_VERSION}/noizz_Windows_${ARCH}.zip"
+$downloadUrl = "https://github.com/$NOIZZ_REPO/releases/latest/download/noizz_Windows_${ARCH}.zip"
 $tmpZip = "$env:TEMP\noizz.zip"
 
 $built = $false

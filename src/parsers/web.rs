@@ -1,13 +1,14 @@
+use serde::Serialize;
 use crate::rules::risks::RiskSeverity;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct SecurityHeader {
     pub name: String,
     pub present: bool,
     pub value: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct WebInfo {
     pub title: Option<String>,
     pub server: Option<String>,

@@ -5,7 +5,7 @@ use crate::parsers::services::ServiceInfo;
 use crate::parsers::vulns::VulnFinding;
 use crate::parsers::web::WebInfo;
 use crate::rules::risks::{
-    AttackSurface, FlowStep, RiskFinding, RiskLevel, RiskSeverity,
+    AttackSurface, FlowStep, RiskFinding, RiskLevel, RiskSeverity, Suggestion,
 };
 use crate::utils::progress::ScanTimer;
 
@@ -297,7 +297,7 @@ pub fn print_fetch_report(
     target: &str,
     services: &[ServiceInfo],
     findings: &[RiskFinding],
-    suggestions: &[String],
+    suggestions: &[Suggestion],
     attack_surface: &AttackSurface,
     flow: &[FlowStep],
     risk_level: &RiskLevel,
@@ -360,8 +360,13 @@ pub fn print_fetch_report(
 
     if !suggestions.is_empty() {
         println!("{}", heading("Suggested Commands:"));
-        for s in suggestions.iter().take(5) {
-            println!("  > {}", s.cyan());
+        for s in suggestions.iter().take(6) {
+            let tag = match s.confidence.to_lowercase().as_str() {
+                "high" => "[HIGH]".red().bold(),
+                "medium" => "[MED]".yellow(),
+                _ => "[LOW]".blue(),
+            };
+            println!("  {} > {}", tag, s.command.cyan());
         }
         println!();
     }
@@ -386,7 +391,7 @@ pub fn print_web_report(
     url: &str,
     info: &WebInfo,
     findings: &[(String, RiskSeverity)],
-    suggestions: &[String],
+    suggestions: &[Suggestion],
     risk_level: &RiskLevel,
     summary: &str,
     timer: &ScanTimer,
@@ -502,8 +507,13 @@ pub fn print_web_report(
 
     if !suggestions.is_empty() {
         println!("{}", heading("Suggested Commands:"));
-        for s in suggestions.iter().take(5) {
-            println!("  > {}", s.cyan());
+        for s in suggestions.iter().take(6) {
+            let tag = match s.confidence.to_lowercase().as_str() {
+                "high" => "[HIGH]".red().bold(),
+                "medium" => "[MED]".yellow(),
+                _ => "[LOW]".blue(),
+            };
+            println!("  {} > {}", tag, s.command.cyan());
         }
         println!();
     }

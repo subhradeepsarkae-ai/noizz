@@ -27,5 +27,5 @@ impl ScanTimer {
 }
 
 pub fn phase(current: u8, total: u8, label: &str) {
-    println!("[{}] Phase {}/{} → {}", ">".green(), current, total, label.bright_cyan().bold());
+    eprintln!("[{}] Phase {}/{} → {}", ">".green(), current, total, label.bright_cyan().bold());
 }

@@ -1,4 +1,6 @@
-#[derive(Debug, Default)]
+use serde::Serialize;
+
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct OsInfo {
     pub os_name: Option<String>,
     pub os_family: Option<String>,
@@ -7,7 +9,7 @@ pub struct OsInfo {
     pub accuracy: Option<u8>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Serialize)]
 pub struct DeepServiceInfo {
     pub port: u16,
     pub protocol: String,

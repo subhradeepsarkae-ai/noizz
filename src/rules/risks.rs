@@ -1,35 +1,53 @@
+use serde::Serialize;
 use crate::parsers::services::ServiceInfo;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct RiskFinding {
     pub port: u16,
     pub message: String,
     pub severity: RiskSeverity,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum RiskSeverity {
     Low,
     Medium,
     High,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum RiskLevel {
     Low,
     Medium,
     High,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct AttackSurface {
     pub categories: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct FlowStep {
     pub step: usize,
     pub description: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Suggestion {
+    pub command: String,
+    pub confidence: String,
+    pub rationale: String,
+}
+
+impl Suggestion {
+    pub fn new(command: impl Into<String>, confidence: &str, rationale: impl Into<String>) -> Self {
+        Self {
+            command: command.into(),
+            confidence: confidence.to_string(),
+            rationale: rationale.into(),
+        }
+    }
 }
 
 pub fn evaluate_services(services: &[ServiceInfo]) -> Vec<RiskFinding> {
@@ -277,30 +295,58 @@ pub fn generate_summary(_target: &str, services: &[ServiceInfo], _findings: &[Ri
     summary
 }
 
-pub fn suggest_next_steps(services: &[ServiceInfo], findings: &[RiskFinding], target: &str) -> Vec<String> {
+pub fn suggest_next_steps(services: &[ServiceInfo], findings: &[RiskFinding], target: &str) -> Vec<Suggestion> {
     let mut suggestions = Vec::new();
     let svc_names: Vec<&str> = services.iter().map(|s| s.service.as_str()).collect();
 
     if svc_names.iter().any(|s| *s == "http" || *s == "https") {
-        suggestions.push(format!("nikto -h http://{}/", target));
-        suggestions.push(format!("gobuster dir -u http://{}/ -w /usr/share/wordlists/dirb/common.txt", target));
-        suggestions.push(format!("nuclei -u http://{}/", target));
+        suggestions.push(Suggestion::new(
+            format!("nikto -h http://{}/", target),
+            "high",
+            "Nikto is a standard web vulnerability scanner that checks for known issues",
+        ));
+        suggestions.push(Suggestion::new(
+            format!("gobuster dir -u http://{}/ -w /usr/share/wordlists/dirb/common.txt", target),
+            "medium",
+            "Directory brute-force depends on wordlist quality; may miss custom paths",
+        ));
+        suggestions.push(Suggestion::new(
+            format!("nuclei -u http://{}/", target),
+            "high",
+            "Nuclei uses community-maintained templates for broad CVE coverage",
+        ));
     }
 
     if svc_names.iter().any(|s| *s == "smb" || *s == "microsoft-ds") {
-        suggestions.push(format!("smbclient -L //{}", target));
+        suggestions.push(Suggestion::new(
+            format!("smbclient -L //{}", target),
+            "medium",
+            "SMB enumeration can reveal share names and null session access",
+        ));
     }
 
     if svc_names.iter().any(|s| *s == "ssh") {
-        suggestions.push("searchsploit openssh".into());
+        suggestions.push(Suggestion::new(
+            "searchsploit openssh".to_string(),
+            "low",
+            "Searchsploit results depend on exact version; may not match your target",
+        ));
     }
 
     if svc_names.iter().any(|s| *s == "ftp") {
-        suggestions.push(format!("ftp {}", target));
+        suggestions.push(Suggestion::new(
+            format!("ftp {}", target),
+            "low",
+            "Manual FTP inspection for anonymous access or misconfigurations",
+        ));
     }
 
     if findings.iter().any(|f| f.severity == RiskSeverity::High) {
-        suggestions.push("⚠  High-risk findings detected — prioritize manual review.".into());
+        suggestions.push(Suggestion::new(
+            "⚠  High-risk findings detected — prioritize manual review.".to_string(),
+            "high",
+            "Critical vulnerabilities require immediate manual investigation",
+        ));
     }
 
     suggestions

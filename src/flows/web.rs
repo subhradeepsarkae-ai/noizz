@@ -1,9 +1,11 @@
+use crate::config::ScanConfig;
 use crate::parsers::web::{
     detect_technologies_from_headers, generate_web_findings, parse_advanced_nse_output,
     parse_headers_output, parse_ssl_output, WebInfo,
 };
 use crate::reports::terminal::print_web_report;
-use crate::rules::risks::{RiskLevel, RiskSeverity};
+use crate::reports::json;
+use crate::rules::risks::{RiskLevel, RiskSeverity, Suggestion};
 use crate::utils::detect;
 use crate::utils::progress::{phase, ScanTimer};
 use crate::utils::target::normalize;
@@ -15,7 +17,7 @@ const WEB_SCRIPTS: &str = concat!(
     "http-errors,http-favicon,http-php-version",
 );
 
-pub fn run(raw_target: &str) -> anyhow::Result<String> {
+pub fn run(raw_target: &str, config: &ScanConfig) -> anyhow::Result<String> {
     let timer = ScanTimer::start();
     let target = normalize(raw_target);
     let hostname = target.hostname.clone();
@@ -37,7 +39,7 @@ pub fn run(raw_target: &str) -> anyhow::Result<String> {
     // ── Phase 1: Web Discovery ──
     phase(1, 4, "Web Discovery");
     let web_args = vec![
-        "-Pn", "-p", port_str.as_str(), "-T4",
+        "-Pn", "-p", port_str.as_str(), config.nmap_timing(),
         "--script", WEB_SCRIPTS,
         hostname.as_str(),
     ];
@@ -56,7 +58,7 @@ pub fn run(raw_target: &str) -> anyhow::Result<String> {
         info = WebInfo::default();
 
         let https_args = vec![
-            "-Pn", "-p", port_str.as_str(), "-T4",
+            "-Pn", "-p", port_str.as_str(), config.nmap_timing(),
             "--script", WEB_SCRIPTS,
             hostname.as_str(),
         ];
@@ -68,17 +70,21 @@ pub fn run(raw_target: &str) -> anyhow::Result<String> {
     }
 
     // ── Phase 2: Hosting & SSL ──
-    phase(2, 4, "Hosting & SSL Analysis");
-    let ssl_args = vec![
-        "-Pn", "-p", port_str.as_str(), "-T4",
-        "--script", "ssl-enum-ciphers",
-        hostname.as_str(),
-    ];
-    if let Ok(raw) = crate::utils::process::run_command("nmap", &ssl_args, 120) {
-        let ssl_info = parse_ssl_output(&raw);
-        info.ssl_tls_versions = ssl_info.ssl_tls_versions;
-        info.ssl_weak_ciphers = ssl_info.ssl_weak_ciphers;
-        info.ssl_cert_valid = ssl_info.ssl_cert_valid;
+    if config.mode == crate::cli::args::ScanMode::Fast {
+        phase(2, 4, "Hosting & SSL Analysis (skipped on fast mode)");
+    } else {
+        phase(2, 4, "Hosting & SSL Analysis");
+        let ssl_args = vec![
+            "-Pn", "-p", port_str.as_str(), config.nmap_timing(),
+            "--script", "ssl-enum-ciphers",
+            hostname.as_str(),
+        ];
+        if let Ok(raw) = crate::utils::process::run_command("nmap", &ssl_args, 120) {
+            let ssl_info = parse_ssl_output(&raw);
+            info.ssl_tls_versions = ssl_info.ssl_tls_versions;
+            info.ssl_weak_ciphers = ssl_info.ssl_weak_ciphers;
+            info.ssl_cert_valid = ssl_info.ssl_cert_valid;
+        }
     }
 
     // ── Phase 3: Technology & Paths ──
@@ -97,7 +103,7 @@ pub fn run(raw_target: &str) -> anyhow::Result<String> {
     }
 
     let enum_args = vec![
-        "-Pn", "-p", port_str.as_str(), "-T4",
+        "-Pn", "-p", port_str.as_str(), config.nmap_timing(),
         "--script", "http-enum",
         hostname.as_str(),
     ];
@@ -129,19 +135,34 @@ pub fn run(raw_target: &str) -> anyhow::Result<String> {
         RiskLevel::Low
     };
 
-    let mut suggestions = Vec::new();
-    suggestions.push(format!("nikto -h {}", url));
+    let mut suggestions: Vec<Suggestion> = Vec::new();
+    suggestions.push(Suggestion::new(
+        format!("nikto -h {}", url), "high",
+        "Nikto checks for known web vulnerabilities and misconfigurations",
+    ));
     if detect::check_tool("gobuster") {
-        suggestions.push(format!("gobuster dir -u {}/ -w /usr/share/wordlists/dirb/common.txt", url));
+        suggestions.push(Suggestion::new(
+            format!("gobuster dir -u {}/ -w /usr/share/wordlists/dirb/common.txt", url), "medium",
+            "Directory brute-force reveals hidden paths; effectiveness depends on wordlist",
+        ));
     }
     if detect::check_tool("nuclei") {
-        suggestions.push(format!("nuclei -u {}", url));
+        suggestions.push(Suggestion::new(
+            format!("nuclei -u {}", url), "high",
+            "Nuclei uses curated templates for broad vulnerability coverage",
+        ));
     }
-    suggestions.push(format!("searchsploit {}", info.server.as_deref().unwrap_or("web")));
+    suggestions.push(Suggestion::new(
+        format!("searchsploit {}", info.server.as_deref().unwrap_or("web")), "low",
+        "Searchsploit results depend on exact version match",
+    ));
 
     let has_missing_headers = info.security_headers.iter().any(|h| !h.present);
     if has_missing_headers {
-        suggestions.push("Review missing security headers — OWASP guide".into());
+        suggestions.push(Suggestion::new(
+            "Review missing security headers — OWASP guide".to_string(), "medium",
+            "Missing headers increase risk of XSS, clickjacking, and data leakage",
+        ));
     }
 
     let finding_count = web_findings.len();
@@ -159,16 +180,23 @@ pub fn run(raw_target: &str) -> anyhow::Result<String> {
         )
     };
 
-    print_web_report(
-        &hostname,
-        &url,
-        &info,
-        &web_findings,
-        &suggestions,
-        &risk_level,
-        &summary,
-        &timer,
-    );
+    let mode_str = match config.mode {
+        crate::cli::args::ScanMode::Stealth => "stealth",
+        crate::cli::args::ScanMode::Normal => "normal",
+        crate::cli::args::ScanMode::Fast => "fast",
+    };
+
+    if config.json {
+        json::print_web(
+            &hostname, &url, &info, &web_findings, &suggestions,
+            &risk_level, &summary, &timer, mode_str,
+        );
+    } else {
+        print_web_report(
+            &hostname, &url, &info, &web_findings,
+            &suggestions, &risk_level, &summary, &timer,
+        );
+    }
 
     Ok(format!(
         "Scan completed in {}. {} finding(s).",

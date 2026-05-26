@@ -4,11 +4,11 @@
 
 ## State
 
-**Status:** `completed` — 5 flows operational (quick, fetch, web, web-deep, deep)
+**Status:** `completed` — v0.2.0 with JSON output, stealth/fast modes, confidence-based suggestions
 
-**Last Step:** GitHub Release v0.1.0 — enhanced web flow binary published
+**Last Step:** v0.2.0 — `--json`, `--mode stealth|normal|fast`, enhanced suggestions with confidence levels
 
-**Next Step:** Install whatweb / gobuster / nikto / nuclei to unlock full web-deep flow
+**Next Step:** Push to GitHub, publish v0.2.0 release
 
 ---
 
@@ -31,6 +31,11 @@
 | 13 | 2026-05-26 | Built-in tech detection (30+ header patterns, 0 deps) | ✅ |
 | 14 | 2026-05-26 | Dangerous HTTP methods, backup files, error page leak detection | ✅ |
 | 15 | 2026-05-26 | **GitHub Release v0.1.0** — enhanced web binary published (1 MB) | ✅ |
+| 16 | 2026-05-26 | `--json` output mode (reports/json.rs) — compact machine-readable scan results | ✅ |
+| 17 | 2026-05-26 | `--mode stealth|normal|fast` — nmap timing controls per flow | ✅ |
+| 18 | 2026-05-26 | Enhanced suggestions with confidence levels (low/medium/high) in terminal + JSON | ✅ |
+| 19 | 2026-05-26 | serde Serialize on all data types, chrono timestamps, progress to stderr | ✅ |
+| 20 | 2026-05-26 | Install scripts updated to latest release URL | ✅ |
 
 ---
 
@@ -39,8 +44,9 @@
 ```
 src/
 ├─ cli/
-│  ├─ args.rs       ← clap CLI parser — 5 commands: Quick, Fetch, Web, WebDeep, Deep
+│  ├─ args.rs       ← clap CLI parser — --json, --mode stealth|normal|fast
 │  └─ mod.rs
+├─ config.rs         ← ScanConfig — bundles mode, JSON flag, nmap timing helpers
 ├─ flows/
 │  ├─ quick.rs      ← nmap -F → parse → report (3s)
 │  ├─ fetch.rs      ← -sV -sC → service parse → adaptive NSE → risk → report
@@ -59,18 +65,19 @@ src/
 │  ├─ vulns.rs      ← parse_vuln_scripts, parse_nikto_output, parse_nuclei_output
 │  └─ mod.rs
 ├─ reports/
-│  ├─ terminal.rs   ← print_quick/fetch/web/web_deep/deep_report()
+│  ├─ json.rs       ← print_quick/fetch/web/web_deep/deep() — compact JSON output
+│  ├─ terminal.rs   ← print_quick/fetch/web/web_deep/deep_report() — colored terminal
 │  └─ mod.rs
 ├─ rules/
-│  ├─ risks.rs      ← evaluate_services(), compute_risk_level(), suggest_next_steps()
+│  ├─ risks.rs      ← evaluate_services(), Suggestion + Confidence types, suggest_next_steps()
 │  └─ mod.rs
 ├─ utils/
 │  ├─ detect.rs     ← check_tool(name) → bool
 │  ├─ process.rs    ← run_command(cmd, args, timeout)
-│  ├─ progress.rs   ← phase() printer + ScanTimer
+│  ├─ progress.rs   ← phase() → eprintln + ScanTimer
 │  ├─ target.rs     ← normalize() → {hostname, port}
 │  └─ mod.rs
-└─ main.rs          ← CLI → flow routing
+└─ main.rs          ← CLI → flow routing → ScanConfig dispatch
 ```
 
 ---

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-NOIZZ_VERSION="0.1.0"
+NOIZZ_VERSION="0.2.0"
 NOIZZ_REPO="subhradeepsarkae-ai/noizz"
 NOIZZ_PROJECT="noizz"
 
@@ -123,7 +123,7 @@ fi
 echo ""
 
 # Download noizz binary
-DOWNLOAD_URL="https://github.com/${NOIZZ_REPO}/releases/download/v${NOIZZ_VERSION}/${NOIZZ_PROJECT}_${OS}_${ARCH}.tar.gz"
+DOWNLOAD_URL="https://github.com/${NOIZZ_REPO}/releases/latest/download/${NOIZZ_PROJECT}_${OS}_${ARCH}.tar.gz"
 
 echo "  Downloading Noizz v${NOIZZ_VERSION} for ${OS}/${ARCH}..."
 mkdir -p "$INSTALL_DIR"

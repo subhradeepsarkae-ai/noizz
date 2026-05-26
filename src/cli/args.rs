@@ -1,10 +1,23 @@
 use clap::Parser;
 
+#[derive(Debug, Clone, Copy, PartialEq, clap::ValueEnum)]
+pub enum ScanMode {
+    Stealth,
+    Normal,
+    Fast,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, clap::ValueEnum)]
+pub enum OutputFormat {
+    Terminal,
+    Json,
+}
+
 #[derive(Parser, Debug)]
 #[command(
     name = "noizz",
     about = "Lightweight intent-driven recon assistant",
-    version = "0.1.0",
+    version = "0.2.0",
 )]
 pub struct Args {
     /// Target IP address, domain, or URL
@@ -12,6 +25,14 @@ pub struct Args {
 
     #[command(subcommand)]
     pub command: Commands,
+
+    /// Output as JSON (machine-readable) instead of terminal
+    #[arg(long, global = true)]
+    pub json: bool,
+
+    /// Scan speed profile: stealth (slow/quiet), normal, or fast (aggressive/risky)
+    #[arg(long, value_enum, default_value_t = ScanMode::Normal, global = true)]
+    pub mode: ScanMode,
 }
 
 #[derive(clap::Subcommand, Debug)]

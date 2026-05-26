@@ -1,6 +1,8 @@
+use crate::config::ScanConfig;
 use crate::parsers::os::DeepServiceInfo;
 use crate::parsers::vulns::{parse_nikto_output, parse_nuclei_output, VulnFinding};
 use crate::reports::terminal::print_web_deep_report;
+use crate::reports::json;
 use crate::scanners::nmap::build_web_scripts;
 use crate::utils::detect::check_tool;
 use crate::utils::process::run_command;
@@ -23,7 +25,15 @@ fn check_tools() -> ToolStatus {
     }
 }
 
-pub fn run(target: &str) -> anyhow::Result<()> {
+fn mode_str(config: &ScanConfig) -> &'static str {
+    match config.mode {
+        crate::cli::args::ScanMode::Stealth => "stealth",
+        crate::cli::args::ScanMode::Normal => "normal",
+        crate::cli::args::ScanMode::Fast => "fast",
+    }
+}
+
+pub fn run(target: &str, config: &ScanConfig) -> anyhow::Result<()> {
     let timer = ScanTimer::start();
     let target_info = normalize(target);
     let host = target_info.hostname;
@@ -47,7 +57,7 @@ pub fn run(target: &str) -> anyhow::Result<()> {
         let web_scripts = build_web_scripts();
         let nmap_output = run_command(
             "nmap",
-            &["-Pn", "-T4", "-p", &port.to_string(), "--script", &web_scripts, &host],
+            &["-Pn", config.nmap_timing(), "-p", &port.to_string(), "--script", &web_scripts, &host],
             120_000,
         ).map_err(|e| anyhow::anyhow!("{}", e))?;
 
@@ -120,7 +130,7 @@ pub fn run(target: &str) -> anyhow::Result<()> {
         phase(3, 6, "Nmap http-enum paths");
         let enum_output = run_command(
             "nmap",
-            &["-Pn", "-T4", "-p", &port.to_string(), "--script", "http-enum", &host],
+            &["-Pn", config.nmap_timing(), "-p", &port.to_string(), "--script", "http-enum", &host],
             90_000,
         );
         if let Ok(output) = enum_output {
@@ -233,16 +243,18 @@ pub fn run(target: &str) -> anyhow::Result<()> {
         }
     }
 
-    print_web_deep_report(
-        &host,
-        &url,
-        &all_web_info,
-        &all_services,
-        &nikto_findings,
-        &nuclei_findings,
-        &gobuster_paths,
-        &timer,
-    );
+    if config.json {
+        json::print_web_deep(
+            &host, &url, &all_web_info, &all_services,
+            &nikto_findings, &nuclei_findings, &gobuster_paths,
+            &timer, mode_str(config),
+        );
+    } else {
+        print_web_deep_report(
+            &host, &url, &all_web_info, &all_services,
+            &nikto_findings, &nuclei_findings, &gobuster_paths, &timer,
+        );
+    }
 
     Ok(())
 }
