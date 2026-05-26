@@ -4,8 +4,14 @@ Lightweight, terminal-native reconnaissance CLI. One Rust binary (~1 MB), no blo
 
 ## Install
 
+**Linux / macOS:**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/subhradeepsarkae-ai/noizz/main/install.sh | sh
+```
+
+**Windows (PowerShell):**
+```powershell
+curl.exe -fsSL https://raw.githubusercontent.com/subhradeepsarkae-ai/noizz/main/install.ps1 | powershell -c -
 ```
 
 Requirements: [nmap](https://nmap.org/download.html) (auto-installed by script on most systems).
