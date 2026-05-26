@@ -1,9 +1,19 @@
-use crate::parsers::web::{generate_web_findings, parse_headers_output, parse_ssl_output, WebInfo};
+use crate::parsers::web::{
+    detect_technologies_from_headers, generate_web_findings, parse_advanced_nse_output,
+    parse_headers_output, parse_ssl_output, WebInfo,
+};
 use crate::reports::terminal::print_web_report;
 use crate::rules::risks::{RiskLevel, RiskSeverity};
 use crate::utils::detect;
 use crate::utils::progress::{phase, ScanTimer};
 use crate::utils::target::normalize;
+
+const WEB_SCRIPTS: &str = concat!(
+    "http-title,http-headers,http-server-header,",
+    "http-methods,http-devframework,http-generator,",
+    "http-security-headers,http-config-backup,",
+    "http-errors,http-favicon,http-php-version",
+);
 
 pub fn run(raw_target: &str) -> anyhow::Result<String> {
     let timer = ScanTimer::start();
@@ -28,11 +38,13 @@ pub fn run(raw_target: &str) -> anyhow::Result<String> {
     phase(1, 4, "Web Discovery");
     let web_args = vec![
         "-Pn", "-p", port_str.as_str(), "-T4",
-        "--script", "http-title,http-headers,http-server-header",
+        "--script", WEB_SCRIPTS,
         hostname.as_str(),
     ];
     if let Ok(raw) = crate::utils::process::run_command("nmap", &web_args, 60) {
         info = parse_headers_output(&raw);
+        parse_advanced_nse_output(&raw, &mut info);
+        detect_technologies_from_headers(&mut info);
     }
 
     // Detect HTTPS redirect and re-run on port 443
@@ -45,11 +57,13 @@ pub fn run(raw_target: &str) -> anyhow::Result<String> {
 
         let https_args = vec![
             "-Pn", "-p", port_str.as_str(), "-T4",
-            "--script", "http-title,http-headers,http-server-header",
+            "--script", WEB_SCRIPTS,
             hostname.as_str(),
         ];
         if let Ok(raw) = crate::utils::process::run_command("nmap", &https_args, 60) {
             info = parse_headers_output(&raw);
+            parse_advanced_nse_output(&raw, &mut info);
+            detect_technologies_from_headers(&mut info);
         }
     }
 

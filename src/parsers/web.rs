@@ -20,6 +20,13 @@ pub struct WebInfo {
     pub ssl_weak_ciphers: bool,
     pub interesting_paths: Vec<String>,
     pub raw_headers: String,
+    pub http_methods: Vec<String>,
+    pub dangerous_methods: Vec<String>,
+    pub framework: Option<String>,
+    pub cms: Option<String>,
+    pub backup_files: Vec<String>,
+    pub error_pages: Vec<String>,
+    pub generator: Option<String>,
 }
 
 pub fn empty_web_info() -> WebInfo {
@@ -35,6 +42,13 @@ pub fn empty_web_info() -> WebInfo {
         ssl_weak_ciphers: false,
         interesting_paths: Vec::new(),
         raw_headers: String::new(),
+        http_methods: Vec::new(),
+        dangerous_methods: Vec::new(),
+        framework: None,
+        cms: None,
+        backup_files: Vec::new(),
+        error_pages: Vec::new(),
+        generator: None,
     }
 }
 
@@ -128,6 +142,184 @@ pub fn parse_headers_output(raw: &str) -> WebInfo {
     info
 }
 
+/// Parse advanced NSE script output (http-methods, http-devframework, http-generator, etc.)
+pub fn parse_advanced_nse_output(raw: &str, info: &mut WebInfo) {
+    for line in raw.lines() {
+        let line = line.trim();
+
+        if line.contains("http-methods") {
+            continue;
+        }
+
+        if line.starts_with("|_http-methods:") {
+            let methods_str = line.strip_prefix("|_http-methods:").unwrap_or("").trim();
+            if methods_str.contains("No Allow header") {
+                continue;
+            }
+            for method in methods_str.split_whitespace() {
+                let m = method.trim_matches(',').trim().to_string();
+                if !m.is_empty() && !info.http_methods.contains(&m) {
+                    info.http_methods.push(m.clone());
+                    let dangerous = ["PUT", "DELETE", "TRACE", "CONNECT", "PATCH", "OPTIONS"];
+                    if dangerous.iter().any(|d| d.eq_ignore_ascii_case(&m)) {
+                        info.dangerous_methods.push(m);
+                    }
+                }
+            }
+        }
+
+        if line.starts_with("|_http-devframework:") {
+            let fw = line.strip_prefix("|_http-devframework:").unwrap_or("").trim().to_string();
+            if !fw.is_empty() && fw != " " && !fw.contains("Couldn't determine") {
+                info.framework = Some(fw);
+                info.technologies.push(format!("Framework: {}", info.framework.as_ref().unwrap()));
+            }
+        }
+
+        if line.starts_with("|_http-generator:") {
+            let generator = line.strip_prefix("|_http-generator:").unwrap_or("").trim().to_string();
+            if !generator.is_empty() && generator != " " {
+                info.generator = Some(generator.clone());
+                let gen_lower = generator.to_lowercase();
+                if gen_lower.contains("wordpress") {
+                    info.cms = Some("WordPress".into());
+                } else if gen_lower.contains("drupal") {
+                    info.cms = Some("Drupal".into());
+                } else if gen_lower.contains("joomla") {
+                    info.cms = Some("Joomla".into());
+                } else if gen_lower.contains("magento") {
+                    info.cms = Some("Magento".into());
+                } else if gen_lower.contains("shopify") {
+                    info.cms = Some("Shopify".into());
+                } else if gen_lower.contains("wix") {
+                    info.cms = Some("Wix".into());
+                } else if gen_lower.contains("ghost") {
+                    info.cms = Some("Ghost".into());
+                } else if gen_lower.contains("jekyll") {
+                    info.cms = Some("Jekyll".into());
+                } else if gen_lower.contains("hugo") {
+                    info.cms = Some("Hugo".into());
+                }
+                if info.cms.is_some() {
+                    info.technologies.push(format!("CMS: {}", info.cms.as_ref().unwrap()));
+                }
+            }
+        }
+
+        if line.starts_with("|_http-config-backup:") {
+            let backup = line.strip_prefix("|_http-config-backup:").unwrap_or("").trim().to_string();
+            if !backup.is_empty() && backup != " " && !backup.contains("No backup files") {
+                info.backup_files.push(backup.clone());
+                info.interesting_paths.push(backup);
+            }
+        }
+
+        if line.starts_with("|_http-errors:") {
+            let err = line.strip_prefix("|_http-errors:").unwrap_or("").trim().to_string();
+            if !err.is_empty() && err != " " && !err.contains("No error") {
+                info.error_pages.push(err);
+            }
+        }
+
+        if line.starts_with("|_http-favicon:") {
+            let fav = line.strip_prefix("|_http-favicon:").unwrap_or("").trim().to_string();
+            if !fav.is_empty() && fav != " " && !fav.contains("Unknown") {
+                info.technologies.push(format!("Favicon: {}", fav));
+            }
+        }
+
+        if line.starts_with("|_http-ls:") {
+            let ls = line.strip_prefix("|_http-ls:").unwrap_or("").trim().to_string();
+            if !ls.is_empty() && ls != " " && !ls.contains("No directory listing") {
+                info.interesting_paths.push(format!("[DIR LISTING] {}", ls));
+            }
+        }
+
+        if line.starts_with("|_http-php-version:") {
+            let phpver = line.strip_prefix("|_http-php-version:").unwrap_or("").trim().to_string();
+            if !phpver.is_empty() && phpver != " " && !phpver.contains("Couldn't determine") {
+                info.technologies.push(format!("PHP Version: {}", phpver));
+            }
+        }
+    }
+}
+
+/// Built-in tech detection from headers (fallback when whatweb isn't available)
+pub fn detect_technologies_from_headers(info: &mut WebInfo) {
+    let headers = info.raw_headers.to_lowercase();
+
+    let tech_patterns: Vec<(&str, &str)> = vec![
+        ("x-powered-by: php", "PHP"),
+        ("x-powered-by: asp.net", "ASP.NET"),
+        ("x-powered-by: express", "Express"),
+        ("x-powered-by: python", "Python"),
+        ("x-powered-by: ruby", "Ruby"),
+        ("x-powered-by: java", "Java"),
+        ("x-aspnet-version", "ASP.NET"),
+        ("x-aspnetmvc-version", "ASP.NET MVC"),
+        ("x-drupal-cache", "Drupal"),
+        ("x-drupal-dynamic-cache", "Drupal"),
+        ("x-varnish", "Varnish"),
+        ("x-generator: drupal", "Drupal"),
+        ("x-generator: wordpress", "WordPress"),
+        ("x-generator: joomla", "Joomla"),
+        ("x-joomla-cache", "Joomla"),
+        ("x-magento", "Magento"),
+        ("x-magento-cache", "Magento"),
+        ("x-woocommerce", "WooCommerce"),
+        ("x-wix", "Wix"),
+        ("x-shopify", "Shopify"),
+        ("x-ghost", "Ghost"),
+        ("x-sendgrid", "SendGrid"),
+        ("x-django", "Django"),
+        ("x-rack-cache", "Ruby on Rails"),
+        ("x-rails", "Ruby on Rails"),
+        ("x-laravel", "Laravel"),
+        ("x-symfony", "Symfony"),
+        ("x-cake", "CakePHP"),
+        ("x-codeigniter", "CodeIgniter"),
+        ("x-yii", "Yii"),
+        ("x-nginx", "Nginx"),
+        ("x-nginx-proxy", "Nginx"),
+        ("x-ratelimit", "Rate Limited"),
+        ("server: nginx", "Nginx"),
+        ("server: apache", "Apache httpd"),
+        ("server: iis", "IIS"),
+        ("server: gws", "Google Web Server"),
+        ("server: ecws", "ECWS (Eisoft)"),
+        ("server: openresty", "OpenResty"),
+        ("server: caddy", "Caddy"),
+        ("server: lighttpd", "Lighttpd"),
+        ("server: litespeed", "LiteSpeed"),
+        ("server: tomcat", "Tomcat"),
+        ("server: jetty", "Jetty"),
+        ("server: wildfly", "WildFly"),
+        ("server: netlify", "Netlify"),
+        ("server: vercel", "Vercel"),
+        ("server: github.com", "GitHub Pages"),
+        ("server: cloudflare-nginx", "Cloudflare"),
+        ("via: 1.1 varnish", "Varnish"),
+        ("x-cache: hit", "CDN Cache"),
+        ("x-cache: miss", "CDN Cache"),
+        ("cf-ray", "Cloudflare"),
+        ("cf-cache-status", "Cloudflare"),
+        ("x-sucuri", "Sucuri WAF"),
+        ("x-sucuri-id", "Sucuri WAF"),
+        ("server: cloudfront", "AWS CloudFront"),
+        ("x-amz-cf-id", "AWS CloudFront"),
+        ("x-amz-cf-pop", "AWS CloudFront"),
+    ];
+
+    for (pattern, tech_name) in &tech_patterns {
+        if headers.contains(pattern) {
+            let entry = format!("Detected: {}", tech_name);
+            if !info.technologies.contains(&entry) {
+                info.technologies.push(entry);
+            }
+        }
+    }
+}
+
 /// Parse SSL output from nmap ssl-enum-ciphers script.
 pub fn parse_ssl_output(raw: &str) -> WebInfo {
     let mut info = WebInfo::default();
@@ -198,6 +390,30 @@ pub fn generate_web_findings(info: &WebInfo) -> Vec<(String, RiskSeverity)> {
         if cert.to_lowercase().contains("expired") {
             findings.push(("SSL certificate has expired".into(), RiskSeverity::High));
         }
+    }
+
+    if !info.dangerous_methods.is_empty() {
+        let methods = info.dangerous_methods.join(", ");
+        findings.push((
+            format!("Dangerous HTTP methods allowed: {}", methods),
+            RiskSeverity::Medium,
+        ));
+    }
+
+    if !info.backup_files.is_empty() {
+        let count = info.backup_files.len();
+        findings.push((
+            format!("{} backup/config file(s) exposed", count),
+            RiskSeverity::Medium,
+        ));
+    }
+
+    if !info.error_pages.is_empty() {
+        let count = info.error_pages.len();
+        findings.push((
+            format!("{} error page(s) may leak information", count),
+            RiskSeverity::Low,
+        ));
     }
 
     findings
@@ -274,6 +490,12 @@ pub fn parse_web_nmap_output(output: &str, _port: u16, _url: &str) -> WebInfo {
     info.waf_detected = header_info.waf_detected;
     info.security_headers = header_info.security_headers;
     info.raw_headers = header_info.raw_headers;
+
+    // Parse advanced NSE scripts
+    parse_advanced_nse_output(&headers_section, &mut info);
+
+    // Run built-in tech detection
+    detect_technologies_from_headers(&mut info);
 
     // Parse SSL
     let ssl_info = parse_ssl_output(&ssl_section);

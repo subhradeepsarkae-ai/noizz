@@ -27,6 +27,9 @@
 | 9 | 2026-05-26 | Static risk rules (OpenSSH outdated, Apache CVEs, vsftpd backdoor) | ✅ |
 | 10 | 2026-05-26 | Suggested next steps w/ real target URLs | ✅ |
 | 11 | 2026-05-26 | Service version cleanup — stripped parenthetical OS info | ✅ |
+| 12 | 2026-05-26 | **Web flow** — 11 NSE scripts (http-methods, http-devframework, http-generator, http-security-headers, http-config-backup, http-errors, http-favicon, http-php-version) | ✅ |
+| 13 | 2026-05-26 | Built-in tech detection (30+ header patterns, 0 deps) | ✅ |
+| 14 | 2026-05-26 | Dangerous HTTP methods, backup files, error page leak detection | ✅ |
 
 ---
 
@@ -115,7 +118,7 @@ cargo run -- scanme.nmap.org fetch
 
 ## Binary
 
-- Release: **901 KB** (`target/release/noizz.exe`)
+- Release: **2.7 MB** (`target/release/noizz.exe`)
 - Alias: `nz.bat` in same folder (`@echo off\nnoizz %*`)
 
 ---

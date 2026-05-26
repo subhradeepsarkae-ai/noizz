@@ -416,6 +416,29 @@ pub fn print_web_report(
         println!();
     }
 
+    if !info.http_methods.is_empty() {
+        println!("{}", heading("HTTP Methods:"));
+        for m in &info.http_methods {
+            let display = if info.dangerous_methods.contains(m) {
+                format!("{} {}", m.red().bold(), "[DANGEROUS]".yellow())
+            } else {
+                m.green().to_string()
+            };
+            println!("  - {}", display);
+        }
+        println!();
+    }
+
+    if let Some(ref fw) = info.framework {
+        println!("{}: {}", heading("Framework"), fw.bright_cyan());
+        println!();
+    }
+
+    if let Some(ref cms) = info.cms {
+        println!("{}: {}", heading("CMS"), cms.bright_cyan());
+        println!();
+    }
+
     if !info.ssl_tls_versions.is_empty() || info.ssl_cert_valid.is_some() {
         println!("{}", heading("SSL/TLS:"));
         if let Some(ref cert) = info.ssl_cert_valid {
@@ -439,6 +462,14 @@ pub fn print_web_report(
             } else {
                 println!("  - {}  [MISSING]", h.name.red());
             }
+        }
+        println!();
+    }
+
+    if !info.backup_files.is_empty() {
+        println!("{}", heading("Backup / Config Files:"));
+        for f in &info.backup_files {
+            println!("  - {}", f.yellow());
         }
         println!();
     }
