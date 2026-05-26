@@ -2,7 +2,8 @@
 set -euo pipefail
 
 NOIZZ_VERSION="0.1.0"
-NOIZZ_REPO="noizz"
+NOIZZ_REPO="subhradeepsarkae-ai/noizz"
+NOIZZ_PROJECT="noizz"
 
 print_bold() { printf "\033[1m%s\033[0m\n" "$1"; }
 print_green() { printf "\033[32m%s\033[0m\n" "$1"; }
@@ -122,7 +123,7 @@ fi
 echo ""
 
 # Download noizz binary
-DOWNLOAD_URL="https://github.com/noizz/${NOIZZ_REPO}/releases/download/v${NOIZZ_VERSION}/noizz_${OS}_${ARCH}.tar.gz"
+DOWNLOAD_URL="https://github.com/${NOIZZ_REPO}/releases/download/v${NOIZZ_VERSION}/${NOIZZ_PROJECT}_${OS}_${ARCH}.tar.gz"
 
 echo "  Downloading Noizz v${NOIZZ_VERSION} for ${OS}/${ARCH}..."
 mkdir -p "$INSTALL_DIR"
@@ -146,10 +147,10 @@ fi
 if [ "${INSTALL_FROM_SOURCE:-0}" = "1" ]; then
     if command -v cargo &>/dev/null; then
         print_yellow "  Cloning and building..."
-        git clone --depth 1 "https://github.com/noizz/${NOIZZ_REPO}.git" "/tmp/noizz-build" 2>/dev/null || {
+        git clone --depth 1 "https://github.com/${NOIZZ_REPO}.git" "/tmp/noizz-build" 2>/dev/null || {
             print_red "  Git clone failed. Install Rust + Cargo and build manually:"
-            print_red "    git clone https://github.com/noizz/noizz.git"
-            print_red "    cd noizz && cargo build --release"
+            print_red "    git clone https://github.com/${NOIZZ_REPO}.git"
+            print_red "    cd ${NOIZZ_PROJECT} && cargo build --release"
             exit 1
         }
         cd "/tmp/noizz-build"

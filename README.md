@@ -5,7 +5,7 @@ Lightweight, terminal-native reconnaissance CLI. One Rust binary (~1 MB), no blo
 ## Install
 
 ```bash
-curl -fsSL https://noizz.dev/install | sh
+curl -fsSL https://raw.githubusercontent.com/subhradeepsarkae-ai/noizz/main/install.sh | sh
 ```
 
 Requirements: [nmap](https://nmap.org/download.html) (auto-installed by script on most systems).
