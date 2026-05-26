@@ -1,0 +1,139 @@
+# Noizz — Checkpoint
+
+> Resume from here when reopening.
+
+## State
+
+**Status:** `completed` — quick + fetch flows operational
+
+**Last Step:** Implemented full fetch flow with service version detection + static risk rules
+
+**Next Step:** Polish / add `nuclei` scanner integration or `--output json` flag
+
+---
+
+## Progress Log
+
+| # | Date | Step | Status |
+|---|------|------|--------|
+| 1 | 2026-05-26 | `cargo init`, directory structure, deps | ✅ |
+| 2 | 2026-05-26 | CLI parser, process runner, tool detector | ✅ |
+| 3 | 2026-05-26 | Quick flow w/ nmap fallback | ✅ |
+| 4 | 2026-05-26 | Terminal reporter — colored human-readable output | ✅ |
+| 5 | 2026-05-26 | `cargo build --release` — 901 KB binary | ✅ |
+| 6 | 2026-05-26 | `nz.bat` alias created in `target/release/` | ✅ |
+| 7 | 2026-05-26 | Live status updates during scans | ✅ |
+| 8 | 2026-05-26 | **Fetch flow** — `nmap -sV -sC` → service parse → risk map → report | ✅ |
+| 9 | 2026-05-26 | Static risk rules (OpenSSH outdated, Apache CVEs, vsftpd backdoor) | ✅ |
+| 10 | 2026-05-26 | Suggested next steps w/ real target URLs | ✅ |
+| 11 | 2026-05-26 | Service version cleanup — stripped parenthetical OS info | ✅ |
+
+---
+
+## Current Project Structure
+
+```
+src/
+├─ cli/
+│  ├─ args.rs       ← clap CLI parser
+│  ├─ commands.rs   ← Mode enum (stub)
+│  └─ mod.rs
+├─ flows/
+│  ├─ quick.rs      ← REAL: nmap -F → parse → report (w/ live status)
+│  ├─ fetch.rs      ← REAL: port scan → -sV -sC → parse → risk → report
+│  └─ mod.rs
+├─ scanners/
+│  ├─ nmap.rs       ← check() + fast_scan() (unused stubs for later)
+│  ├─ rustscan.rs   ← check() + scan() (unused stubs for later)
+│  └─ mod.rs
+├─ parsers/
+│  ├─ ports.rs      ← parse_ports() — "22/tcp open ssh"
+│  ├─ services.rs   ← parse_services() — version extraction + cleanup
+│  └─ mod.rs
+├─ reports/
+│  ├─ terminal.rs   ← print_report() + print_fetch_report()
+│  └─ mod.rs
+├─ rules/
+│  ├─ risks.rs      ← evaluate_services() + suggest_next_steps()
+│  └─ mod.rs
+├─ utils/
+│  ├─ detect.rs     ← check_tool(), print_tool_status()
+│  ├─ process.rs    ← run_command() with timeout + which resolution
+│  └─ mod.rs
+└─ main.rs          ← CLI → flow routing
+```
+
+---
+
+## Verified Commands
+
+```bash
+cargo run -- scanme.nmap.org quick
+```
+
+```
+🔧  Running port scan...
+🔍  Parsing results...
+
+🟢 Host: scanme.nmap.org
+🟢 Host is UP
+
+🔓 Open Ports:
+  - 22/tcp → SSH
+  - 80/tcp → HTTP
+```
+
+```bash
+cargo run -- scanme.nmap.org fetch
+```
+
+```
+🔧  Running port scan...
+🔍  Detecting service versions...
+⚠  Checking risk signatures...
+📋  Generating report...
+
+🟢 Host: scanme.nmap.org
+🟢 Host is UP
+
+🔓 Open Ports:
+  - 22/tcp → OpenSSH 6.6.1p1 Ubuntu 2ubuntu2.13
+  - 80/tcp → Apache httpd 2.4.7
+  - 9929/tcp → Nping echo
+
+⚠ Findings:
+  🟡 Port 22: OpenSSH 6.6.1 — version appears outdated. Consider upgrading to 8.0+
+
+🔍 Suggested Next Steps:
+  • nikto -h http://scanme.nmap.org/
+  • gobuster dir -u http://scanme.nmap.org/ -w /usr/share/wordlists/dirb/common.txt
+  • nuclei -u http://scanme.nmap.org/
+  • searchsploit openssh
+```
+
+---
+
+## Binary
+
+- Release: **901 KB** (`target/release/noizz.exe`)
+- Alias: `nz.bat` in same folder (`@echo off\nnoizz %*`)
+
+---
+
+## To Resume
+
+```powershell
+# Ensure nmap is on PATH
+$env:Path = [Environment]::GetEnvironmentVariable("PATH", "User")
+
+# Build & run
+cd D:\noizz
+cargo run -- <target> quick
+cargo run -- <target> fetch
+```
+
+Ask me to:
+- Add `nuclei` scanner integration
+- Add `--output json` / `--output markdown`
+- Add more risk rules
+- Build install script (add to PATH permanently)
